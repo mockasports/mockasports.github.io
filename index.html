@@ -2059,6 +2059,86 @@ loadLive();
 
 });
 
+async function loadLive() {
+  if (liveLoading) return;
+
+  liveLoading = true;
+  renderHome();
+
+  try {
+    const url = "https://raw.githubusercontent.com/mockasports/mockasports.github.io/main/scores.json";
+
+    const response = await fetch(url +
+      "?t=" + Math.floor(Date.now()/60000), {
+      cache: "no-store",
+      signal: AbortSignal.timeout(15000)
+    });
+
+    if (!response.ok) throw new Error("HTTP");
+
+    const data = await response.json();
+
+    const updated = new Date(data.updated);
+
+    if (!Array.isArray(data.matches) ||
+        !Number.isFinite(updated.getTime())) {
+      throw new Error("Veri hatasi");
+    }
+
+    lastUpdate = updated;
+
+    if (Date.now() - updated.getTime() > 3600000) {
+      liveMatches = [];
+      liveError = "Skor verisi güncel değil.";
+      return;
+    }
+
+    liveMatches = unique(data.matches.map(m => {
+      const date = new Date(m.fixture.timestamp * 1000);
+
+      return {
+        id: String(m.fixture.id),
+        home: m.teams.home.name,
+        away: m.teams.away.name,
+        league: m.league.name,
+        score: m.goals.home != null &&
+          m.goals.away != null
+          ? m.goals.home + " - " + m.goals.away
+          : "–",
+        state: "in",
+        status: m.fixture.status.elapsed != null
+          ? m.fixture.status.elapsed + " dk"
+          : m.fixture.status.short,
+        date: dateISO(date),
+        time: timeTR(date),
+        timestamp: date.getTime()
+      };
+    }));
+
+    liveError = "";
+
+  } catch {
+    liveMatches = [];
+    liveError = "Skor verisine ulaşılamadı.";
+  } finally {
+    liveLoading = false;
+    renderHome();
+    if (mode === "live") renderBulletin();
+  }
+}
+
+function liveStatus() {
+  if (liveLoading && !lastUpdate) {
+    return "Maçlar yükleniyor...";
+  }
+
+  if (liveError) return liveError;
+
+  return lastUpdate
+    ? "API-Football • Son veri: " +
+      timeTR(lastUpdate) + " TSİ • Yaklaşık 30 dk aralıklarla güncellenir."
+    : "Skorlar kontrol ediliyor.";
+}
 </script>
 
 </body>
