@@ -1,0 +1,63 @@
+name: Football Scores
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '7,37 * * * *'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: football-scores
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Get football scores
+        env:
+          FOOTBALL_API_KEY: ${{ secrets.FOOTBALL_API_KEY }}
+        run: |
+          python3 - <<'PY'
+          import os
+          import json
+          import urllib.request
+          from datetime import datetime, timezone
+
+          url = "https://v3.football.api-sports.io/fixtures?live=all&timezone=Europe%2FIstanbul"
+
+          request = urllib.request.Request(url, headers={
+              "x-apisports-key": os.environ["FOOTBALL_API_KEY"]
+          })
+
+          with urllib.request.urlopen(request, timeout=30) as response:
+              data = json.load(response)
+
+          if data.get("errors"):
+              raise RuntimeError("API istegi reddedildi.")
+
+          if not isinstance(data.get("response"), list):
+              raise RuntimeError("Mac verisi alinamadi.")
+
+          result = {
+              "updated": datetime.now(timezone.utc).isoformat(),
+              "matches": data["response"]
+          }
+
+          with open("scores.json", "w", encoding="utf-8") as file:
+              json.dump(result, file, ensure_ascii=False)
+
+          print("Mac sayisi:", len(result["matches"]))
+          PY
+
+      - name: Save scores
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add scores.json
+          git diff --cached --quiet || git commit -m "Update football scores"
+          git push
