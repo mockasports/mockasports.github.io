@@ -2139,6 +2139,196 @@ function liveStatus() {
       timeTR(lastUpdate) + " TSİ • Yaklaşık 30 dk aralıklarla güncellenir."
     : "Skorlar kontrol ediliyor.";
 }
+  
+function dailyMatch(m) {
+  const f = m.fixture;
+  const d = new Date(f.timestamp * 1000);
+  const s = f.status.short;
+
+  const active = ["1H","HT","2H","ET","BT","P","LIVE","INT"];
+  const finished = ["FT","AET","PEN","AWD","WO"];
+
+  const state = active.includes(s) ? "in"
+    : finished.includes(s) ? "post"
+    : ["NS","TBD"].includes(s) ? "pre" : "other";
+
+  const labels = {
+    NS: timeTR(d) + " TSİ",
+    TBD: "Saat belirsiz",
+    FT: "Maç bitti",
+    AET: "Maç bitti",
+    PEN: "Maç bitti",
+    HT: "Devre arası",
+    BT: "Uzatma arası",
+    P: "Penaltılar",
+    INT: "Ara verildi",
+    PST: "Ertelendi",
+    CANC: "İptal edildi",
+    SUSP: "Askıya alındı",
+    ABD: "Yarıda kaldı",
+    AWD: "Hükmen sonuç",
+    WO: "Hükmen sonuç"
+  };
+
+  return {
+    id: String(f.id),
+    home: m.teams.home.name,
+    away: m.teams.away.name,
+    league: m.league.name,
+    score: state === "pre" ? "vs"
+      : m.goals.home != null && m.goals.away != null
+      ? m.goals.home + " - " + m.goals.away : "–",
+    state: state,
+    status: labels[s] || (f.status.elapsed != null
+      ? f.status.elapsed + " dk" : s),
+    date: dateISO(d),
+    time: timeTR(d),
+    timestamp: d.getTime()
+  };
+}
+
+async function loadLive() {
+  if (liveLoading) return;
+  liveLoading = true;
+  renderHome();
+
+  try {
+    const url = "https://raw.githubusercontent.com/mockasports/mockasports.github.io/main/scores.json";
+    const r = await fetch(url + "?t=" +
+      Math.floor(Date.now()/60000), {
+      cache: "no-store",
+      signal: AbortSignal.timeout(15000)
+    });
+
+    if (!r.ok) throw new Error();
+
+    const data = await r.json();
+    const updated = new Date(data.updated);
+
+    if (!Array.isArray(data.today) ||
+        !Number.isFinite(updated.getTime())) {
+      throw new Error();
+    }
+
+    if (data.date !== dateISO(new Date())) {
+      throw new Error("Yeni günün maçları bekleniyor.");
+    }
+
+    if (Date.now() - updated.getTime() > 3600000) {
+      throw new Error("Güncel skor verisi bekleniyor.");
+    }
+
+    upcomingMatches = unique(data.today.map(dailyMatch));
+    liveMatches = upcomingMatches.filter(m => m.state === "in");
+
+    lastUpdate = updated;
+    liveError = "";
+    upcomingError = "";
+
+  } catch {
+    upcomingMatches = [];
+    liveMatches = [];
+    liveError = "Güncel maç verisi bekleniyor.";
+  } finally {
+    liveLoading = false;
+    renderHome();
+    renderBulletin();
+  }
+}
+
+function loadUpcoming() {
+  loadLive();
+}
+
+function liveStatus() {
+  if (liveError) return liveError;
+
+  return lastUpdate
+    ? "API-Football • Son veri: " +
+      timeTR(lastUpdate) + " TSİ • Yaklaşık 20 dk"
+    : "Maçlar yükleniyor...";
+}
+
+function matchCard(m, type) {
+  return `
+    <button class="match ${selectedMatch?.id===m.id?"selected":""}"
+      data-match="${esc(m.id)}"
+      data-mode="${type}">
+      <div class="match-top">
+        <span>${esc(m.league)}</span>
+        <span class="${m.state==="in"?"live":"gold"}">
+          ${esc(m.status)}
+        </span>
+      </div>
+      <div class="teams">
+        <span>${esc(m.home)}</span>
+        <span class="score">${esc(m.score)}</span>
+        <span>${esc(m.away)}</span>
+      </div>
+    </button>`;
+}
+
+function renderHome() {
+  $("homeStatus").previousElementSibling.textContent =
+    "⚽ Bugünkü Maçlar";
+
+  $("homeStatus").textContent = liveStatus();
+
+  $("homeMatches").innerHTML = upcomingMatches.length
+    ? upcomingMatches.map(m => matchCard(m,"upcoming")).join("")
+    : '<div class="empty">Görüntülenecek maç bulunmuyor.</div>';
+}
+
+function renderBulletin() {
+  const live = mode === "live";
+
+  $("bulletinTitle").textContent =
+    live ? "Canlı Bülten" : "Bugünkü Maçlar";
+
+  $("liveTab").classList.toggle("active",live);
+  $("upcomingTab").classList.toggle("active",!live);
+
+  const pool = live ? liveMatches : upcomingMatches;
+
+  $("bulletinStatus").textContent = liveStatus();
+  $("matchCount").textContent = pool.length + " Maç";
+
+  selectedMatch = pool.find(m => m.id === selectedMatch?.id)
+    || null;
+
+  $("bulletinMatches").innerHTML = pool.length
+    ? pool.map(m => matchCard(m,mode)).join("")
+    : '<div class="empty">Görüntülenecek maç bulunmuyor.</div>';
+
+  if (selectedMatch) renderDetail();
+  else $("detailView").classList.add("hidden");
+}
+
+function renderDetail() {
+  if (!selectedMatch) return;
+
+  const m = selectedMatch;
+
+  $("detailView").classList.remove("hidden");
+  $("detailLeague").textContent = m.league;
+  $("detailHome").textContent = m.home;
+  $("detailAway").textContent = m.away;
+  $("detailScore").textContent = m.score;
+  $("detailTime").textContent = m.status;
+
+  const showMarkets = m.state === "pre" || m.state === "in";
+
+  $("marketFilters").classList.toggle("hidden",!showMarkets);
+  $("markets").classList.toggle("hidden",!showMarkets);
+
+  if (showMarkets) renderMarkets();
+}
+
+document.querySelectorAll("button").forEach(b => {
+  if (b.getAttribute("onclick") === "goMode('upcoming')") {
+    b.textContent = "📅 Bugünkü Maçlar";
+  }
+});
 </script>
 
 </body>
