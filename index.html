@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="tr">
 <head>
@@ -75,15 +74,6 @@ padding:8px 12px;
 border:1px solid #ffffff55;
 border-radius:25px;
 font-weight:bold;
-}
-
-.notice{
-background:#332b0e;
-color:#ffe49b;
-padding:8px 12px;
-font-size:11px;
-text-align:center;
-line-height:1.5;
 }
 
 .tabs{
@@ -345,6 +335,18 @@ padding:15px;
 margin:12px;
 }
 
+.addr-box{
+background:var(--panel);
+border:1px solid var(--border);
+border-radius:8px;
+padding:12px;
+font-size:12.5px;
+font-weight:bold;
+color:var(--gold);
+word-break:break-all;
+margin:8px 0;
+}
+
 .btn-green,.btn-red{
 width:100%;
 border:0;
@@ -413,7 +415,7 @@ Moçka Canlı Bahis
 <small>CANLI &amp; FİKSTÜR</small>
 </div>
 
-<button class="balance" onclick="openScreen('walletScreen')">
+<button class="balance" onclick="openWallet('deposit')">
 ₺0,00
 </button>
 
@@ -422,10 +424,6 @@ onclick="openScreen('accountScreen')">
 HESAP
 </button>
 </header>
-
-<div class="notice">
-Görsel arayüz • Gerçek bahis ve para transferi yapılmaz.
-</div>
 
 <div class="tabs">
 <button class="tab active" onclick="showView('home')">
@@ -448,7 +446,7 @@ Kampanyalar
 <div class="banner">
 <h1>MOÇKA SPORT</h1>
 <strong>CANLI FUTBOL &amp; FİKSTÜR</strong>
-<p>Maç skorları ve örnek bahis seçenekleri</p>
+<p>Canlı maç skorları ve bahis oranları</p>
 </div>
 
 <div class="title">⚽ Canlı Futbol Maçları</div>
@@ -484,11 +482,12 @@ Kuponum
 <section id="bulletinView" class="hidden">
 
 <header>
-<button class="balance" onclick="showView('home')">‹</button>
+<button class="balance" onclick="handleBulletinBack()">‹</button>
 <strong id="bulletinTitle">Canlı Bülten</strong>
 <button class="balance" onclick="reloadData()">↻</button>
 </header>
 
+<div id="bulletinListWrap">
 <div class="tabs">
 
 <button class="tab active" id="liveTab"
@@ -508,6 +507,7 @@ onclick="goMode('upcoming')">
 <div class="title" id="matchCount">0 Maç</div>
 
 <div class="match-list" id="bulletinMatches"></div>
+</div>
 
 <div id="detailView" class="hidden">
 
@@ -529,11 +529,6 @@ onclick="goMode('upcoming')">
 
 </div>
 
-<div class="notice">
-Aşağıdaki oranlar yalnızca örnek olarak oluşturulmuştur.
-Gerçek bahis oranı değildir.
-</div>
-
 <div class="tabs" id="marketFilters"></div>
 
 <div id="markets"></div>
@@ -551,28 +546,24 @@ Gerçek bahis oranı değildir.
 <strong>Kampanyalar</strong>
 </header>
 
-<div class="notice">
-Örnek kampanya vitrini. Gerçek ödül veya bonus bulunmaz.
-</div>
-
 <div class="banner">
 <h1>🏆 Turnuva</h1>
-Örnek turnuva kampanyası
+Özel spor turnuvası
 </div>
 
 <div class="panel">
 <h3 class="gold">🎁 Günlük Kampanya</h3>
-Örnek kampanya alanı.
+Günlük kayıp bonusu kampanyası.
 </div>
 
 <div class="panel">
 <h3 class="gold">🎉 Hoş Geldin Kampanyası</h3>
-Örnek kampanya alanı.
+İlk yatırıma özel hoş geldin bonusu.
 </div>
 
 <div class="panel">
 <h3 class="gold">🪙 Haftalık Kampanya</h3>
-Örnek kampanya alanı.
+Haftalık kayıp bonusu kampanyası.
 </div>
 
 </section>
@@ -618,15 +609,15 @@ Gerçek bahis oranı değildir.
 
 <div class="panel">
 
-<p>Görsel bakiye</p>
+<p>Bakiye</p>
 
 <h2 class="gold">0,00 TL</h2>
 
-<button class="btn-green" onclick="openScreen('walletScreen')">
+<button class="btn-green" onclick="openWallet('deposit')">
 Para Yatır
 </button>
 
-<button class="btn-green" onclick="openScreen('walletScreen')">
+<button class="btn-green" onclick="openWallet('withdraw')">
 Para Çek
 </button>
 
@@ -635,11 +626,6 @@ Para Çek
 <div class="panel">
 
 <h3>Kişisel Profil</h3>
-
-<div class="notice">
-Takma ad yalnızca bu cihazda saklanır.
-Gerçek üyelik oluşturulmaz.
-</div>
 
 <input class="input" id="nickname"
 placeholder="Takma ad" maxlength="24">
@@ -656,13 +642,13 @@ Kaydet
 🌙 Koyu / Açık Tema <span>›</span>
 </button>
 
-<button class="account-row" onclick="alert('Gerçek hesap işlemi bulunmuyor.')">
+<button class="account-row" onclick="alert('Henüz hesap hareketi bulunmuyor.')">
 💳 Hesap Hareketlerim <span>›</span>
 </button>
 
 <div class="panel">
 <button class="btn-red" onclick="clearProfile()">
-Yerel Profili Kaldır
+Profili Kaldır
 </button>
 </div>
 
@@ -674,30 +660,42 @@ Yerel Profili Kaldır
 
 <header>
 <button class="balance" onclick="closeScreen('walletScreen')">‹</button>
-<strong>Cüzdan</strong>
+<strong id="walletTitle">Cüzdan</strong>
 <span class="balance">₺0,00</span>
 </header>
 
-<div class="notice">
-Para yatırma ve çekme işlemleri kapalıdır.
+<div class="tabs">
+<button class="tab active" id="wTabDeposit" onclick="setWalletTab('deposit')">Para Yatır</button>
+<button class="tab" id="wTabWithdraw" onclick="setWalletTab('withdraw')">Para Çek</button>
 </div>
 
-<div class="panel">
+<div class="panel" id="walletDepositPanel">
 
-<h3>Cüzdan Adresi</h3>
+<h3>Para Yatırma Adresi</h3>
 
-<p>Cüzdan tanımlanmamış.</p>
+<div class="addr-box" id="depositAddr">TNEPRHDPNE3Kx5JhLYBQmAg4xC9xPEWcG2</div>
 
-<button class="btn-green" onclick="walletMessage()">
-Para Yatır
+<button class="btn-green" onclick="copyDepositAddr()">
+Adresi Kopyala
 </button>
 
-<button class="btn-red" onclick="walletMessage()">
+</div>
+
+<div class="panel hidden" id="walletWithdrawPanel">
+
+<h3>Para Çekme Talebi</h3>
+
+<input class="input" id="withdrawAddr" placeholder="Alıcı cüzdan adresi (TRC20)">
+<input class="input" id="withdrawAmount" type="number" min="1" placeholder="Çekilecek tutar (TL)">
+
+<button class="btn-red" onclick="submitWithdraw()">
 Para Çek
 </button>
 
-<p id="walletMsg" class="gold"></p>
+</div>
 
+<div class="panel">
+<p id="walletMsg" class="gold" style="margin:0;"></p>
 </div>
 
 </div>
@@ -712,16 +710,12 @@ Para Çek
 <span class="balance">₺0,00</span>
 </header>
 
-<div class="notice">
-Örnek seçim listesi. Gerçek bahis oynanmaz.
-</div>
-
 <div id="couponList"></div>
 
 <div class="panel">
 
 <p class="gold" id="couponSummary">
-Örnek toplam oran: 0.00
+Toplam oran: 0.00
 </p>
 
 <button class="btn-green" onclick="saveCoupon()">
@@ -738,6 +732,8 @@ Temizle
 
 <script>
 
+const WALLET_ADDRESS = "TNEPRHDPNE3Kx5JhLYBQmAg4xC9xPEWcG2";
+
 const API =
 "https://site.api.espn.com/apis/site/v2/sports/soccer/all/scoreboard";
 
@@ -746,6 +742,7 @@ const ZONE = "Europe/Istanbul";
 let liveMatches = [];
 let upcomingMatches = [];
 let selectedMatch = null;
+let detailOpen = false;
 
 let mode = "live";
 let marketFilter = "all";
@@ -971,169 +968,6 @@ matches.map(m=>[m.id,m])
 
 }
 
-/* CANLI SKORLAR */
-
-async function loadLive(){
-
-if(liveLoading) return;
-
-liveLoading = true;
-
-renderHome();
-
-try{
-
-const results = await Promise.allSettled([
-
-fetchDay(dayOffset(-1)),
-
-fetchDay(dayOffset(0)),
-
-fetchDay(dayOffset(1))
-
-]);
-
-const successful = results.filter(
-r=>r.status==="fulfilled"
-);
-
-if(!successful.length){
-
-throw new Error("Skor bağlantısı başarısız");
-
-}
-
-liveMatches = unique(
-
-successful.flatMap(r=>r.value)
-.filter(m=>m.state==="in")
-
-);
-
-lastUpdate = new Date();
-
-liveError = successful.length === 3
-? ""
-: "Canlı verinin bir kısmı alınamadı.";
-
-}catch{
-
-liveError =
-"Canlı skor bağlantısı kurulamadı. Tekrar yenileyin.";
-
-}finally{
-
-liveLoading = false;
-
-renderHome();
-
-if(mode==="live") renderBulletin();
-
-}
-
-}
-
-/* 20 GÜNLÜK FİKSTÜR */
-
-async function loadUpcoming(force=false){
-
-if(upcomingLoading) return;
-
-if(upcomingLoaded && !force) return;
-
-upcomingLoading = true;
-
-upcomingError = "";
-
-progress = 0;
-
-let failed = 0;
-let collected = [];
-
-const days = Array.from(
-
-{length:20},
-
-(_,i)=>dayOffset(i+1)
-
-);
-
-for(let i=0;i<days.length;i+=3){
-
-const results = await Promise.allSettled(
-
-days.slice(i,i+3).map(fetchDay)
-
-);
-
-results.forEach(r=>{
-
-progress++;
-
-if(r.status==="fulfilled"){
-
-collected.push(...r.value);
-
-}else{
-
-failed++;
-
-}
-
-});
-
-if(collected.length){
-
-upcomingMatches = unique(
-
-collected.filter(m=>
-
-m.state==="pre" &&
-days.includes(m.date)
-
-)
-
-);
-
-}
-
-if(mode==="upcoming") renderBulletin();
-
-}
-
-if(failed===20){
-
-upcomingError="Fikstür bağlantısı kurulamadı.";
-
-}else{
-
-upcomingMatches = unique(
-
-collected.filter(m=>
-
-m.state==="pre" &&
-days.includes(m.date)
-
-)
-
-);
-
-if(failed){
-
-upcomingError=
-failed+" gün alınamadı. Kısmi fikstür gösteriliyor.";
-
-}
-
-}
-
-upcomingLoading = false;
-upcomingLoaded = failed===0;
-
-if(mode==="upcoming") renderBulletin();
-
-}
-
 /* MENÜLER */
 
 function showView(name){
@@ -1154,11 +988,22 @@ function goMode(next){
 
 mode = next;
 selectedMatch = null;
+detailOpen = false;
 
 showView("bulletin");
 
 if(mode==="upcoming") loadUpcoming();
 
+}
+
+function handleBulletinBack(){
+  if(detailOpen){
+    detailOpen = false;
+    renderBulletin();
+    window.scrollTo(0,0);
+    return;
+  }
+  showView("home");
 }
 
 function reloadData(){
@@ -1181,202 +1026,49 @@ $("walletMsg").textContent="";
 
 }
 
+function openWallet(tab){
+  setWalletTab(tab || "deposit");
+  openScreen("walletScreen");
+}
+
+function setWalletTab(tab){
+  const isDep = tab !== "withdraw";
+  $("wTabDeposit").classList.toggle("active", isDep);
+  $("wTabWithdraw").classList.toggle("active", !isDep);
+  $("walletDepositPanel").classList.toggle("hidden", !isDep);
+  $("walletWithdrawPanel").classList.toggle("hidden", isDep);
+  $("walletTitle").textContent = isDep ? "Para Yatır" : "Para Çek";
+  $("walletMsg").textContent = "";
+}
+
+function copyDepositAddr(){
+  if(navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(WALLET_ADDRESS).catch(()=>{});
+  }
+  $("walletMsg").textContent = "Cüzdan adresi kopyalandı.";
+}
+
+function submitWithdraw(){
+  const addr = $("withdrawAddr").value.trim();
+  const amount = Number($("withdrawAmount").value);
+  if(!addr){
+    $("walletMsg").textContent = "Lütfen alıcı cüzdan adresini girin.";
+    return;
+  }
+  if(!Number.isFinite(amount) || amount <= 0){
+    $("walletMsg").textContent = "Lütfen geçerli bir tutar girin.";
+    return;
+  }
+  $("walletMsg").textContent = "Yetersiz bakiye (Bakiye: ₺0,00). Para çekmek için bakiye yükleyin.";
+}
+
 function closeScreen(id){
 
 $(id).classList.add("hidden");
 
 }
 
-function liveStatus(){
-
-if(liveLoading && !lastUpdate){
-
-return "Canlı skorlar yükleniyor…";
-
-}
-
-if(liveError){
-
-return liveError+
-
-(lastUpdate
-? " Önceki güncelleme: "+timeTR(lastUpdate)+" TSİ."
-: "");
-
-}
-
-return lastUpdate
-
-? "ESPN • Son güncelleme: "+timeTR(lastUpdate)+
-" TSİ • 30 saniyede bir yenilenir."
-
-: "Canlı skor kontrol ediliyor.";
-
-}
-
-function matchCard(m,type){
-
-const score = type==="live" ? m.score : "vs";
-
-const status = type==="live"
-
-? "● "+m.status
-
-: dateTR(m.date)+" "+m.time;
-
-return `
-
-<button class="match ${selectedMatch?.id===m.id?"selected":""}"
-
-data-match="${esc(m.id)}"
-
-data-mode="${type}">
-
-<div class="match-top">
-
-<span>${esc(m.league)}</span>
-
-<span class="${type==="live"?"live":"gold"}">
-
-${esc(status)}
-
-</span>
-
-</div>
-
-<div class="teams">
-
-<span>${esc(m.home)}</span>
-
-<span class="score">${esc(score)}</span>
-
-<span>${esc(m.away)}</span>
-
-</div>
-
-</button>
-
-`;
-
-}
-
-function renderHome(){
-
-$("homeStatus").textContent=liveStatus();
-
-$("homeMatches").innerHTML=liveMatches.length
-
-? liveMatches.slice(0,8)
-.map(m=>matchCard(m,"live")).join("")
-
-: '<div class="empty">'+
-
-(liveLoading
-
-? "Canlı maçlar kontrol ediliyor…"
-
-: liveError
-
-? "Canlı skor bağlantısı sağlanamadı."
-
-: "Kaynağın kapsadığı liglerde canlı maç bulunmuyor.")
-
-+'</div>';
-
-}
-
-function renderBulletin(){
-
-const isLive = mode==="live";
-
-$("bulletinTitle").textContent=
-
-isLive ? "Canlı Bülten" : "20 Gün Fikstür";
-
-$("liveTab").classList.toggle("active",isLive);
-
-$("upcomingTab").classList.toggle("active",!isLive);
-
-$("bulletinStatus").textContent=isLive
-
-? liveStatus()
-
-: upcomingLoading
-
-? "Fikstür yükleniyor: "+progress+"/20"
-
-: upcomingError || "ESPN • Türkiye saati";
-
-const pool=isLive?liveMatches:upcomingMatches;
-
-$("matchCount").textContent=pool.length+" Maç";
-
-if(!pool.length){
-
-$("bulletinMatches").innerHTML=
-
-'<div class="empty">'+
-
-(isLive && liveLoading ||
-!isLive && upcomingLoading
-
-? "Maçlar yükleniyor…"
-
-: "Görüntülenebilecek maç bulunamadı.")
-
-+'</div>';
-
-$("detailView").classList.add("hidden");
-
-return;
-
-}
-
-selectedMatch=pool.find(
-
-m=>m.id===selectedMatch?.id
-
-)||pool[0];
-
-$("bulletinMatches").innerHTML=
-
-pool.map(m=>matchCard(m,mode)).join("");
-
-renderDetail();
-
-}
-
-function renderDetail(){
-
-if(!selectedMatch) return;
-
-const m=selectedMatch;
-
-$("detailView").classList.remove("hidden");
-
-$("detailLeague").textContent=m.league;
-
-$("detailHome").textContent=m.home;
-
-$("detailAway").textContent=m.away;
-
-$("detailScore").textContent=
-
-mode==="live"?m.score:"vs";
-
-$("detailTime").textContent=
-
-mode==="live"
-
-? m.status
-
-: dateTR(m.date)+" "+m.time+" TSİ";
-
-renderMarkets();
-
-}
-
-/* TÜM ÖRNEK BAHİS SEÇENEKLERİ */
+/* BAHİS SEÇENEKLERİ */
 
 const filters = [
 
@@ -1768,14 +1460,9 @@ m=>m.id===match.dataset.match
 );
 
 marketFilter="all";
+detailOpen=true;
 
 showView("bulletin");
-
-$("detailView").scrollIntoView({
-
-behavior:"smooth"
-
-});
 
 return;
 
@@ -1861,7 +1548,7 @@ $("couponOdd").textContent=total.toFixed(2);
 
 $("couponSummary").textContent=
 
-"Örnek toplam oran: "+total.toFixed(2);
+"Toplam oran: "+total.toFixed(2);
 
 $("couponList").innerHTML=list.length
 
@@ -1987,15 +1674,7 @@ $("nickname").value="";
 
 $("profileIcon").textContent="HESAP";
 
-$("profileMsg").textContent="Yerel profil kaldırıldı.";
-
-}
-
-function walletMessage(){
-
-$("walletMsg").textContent=
-
-"Bu görsel arayüzde para işlemleri devre dışıdır.";
+$("profileMsg").textContent="Profil kaldırıldı.";
 
 }
 
@@ -2031,115 +1710,8 @@ Boolean(read("mocka_theme",false))
 
 );
 
-/* SİTEYİ BAŞLAT */
+/* GÜNLÜK VE CANLI VERİ */
 
-restoreCoupon();
-
-renderCoupon();
-
-renderHome();
-
-loadLive();
-
-/* 30 SANİYEDE BİR CANLI SKOR GÜNCELLE */
-
-setInterval(loadLive,30000);
-
-document.addEventListener("visibilitychange",()=>{
-
-if(!document.hidden&&
-
-(!lastUpdate||
-
-Date.now()-lastUpdate.getTime()>30000)){
-
-loadLive();
-
-}
-
-});
-
-async function loadLive() {
-  if (liveLoading) return;
-
-  liveLoading = true;
-  renderHome();
-
-  try {
-    const url = "https://raw.githubusercontent.com/mockasports/mockasports.github.io/main/scores.json";
-
-    const response = await fetch(url +
-      "?t=" + Math.floor(Date.now()/60000), {
-      cache: "no-store",
-      signal: AbortSignal.timeout(15000)
-    });
-
-    if (!response.ok) throw new Error("HTTP");
-
-    const data = await response.json();
-
-    const updated = new Date(data.updated);
-
-    if (!Array.isArray(data.matches) ||
-        !Number.isFinite(updated.getTime())) {
-      throw new Error("Veri hatasi");
-    }
-
-    lastUpdate = updated;
-
-    if (Date.now() - updated.getTime() > 3600000) {
-      liveMatches = [];
-      liveError = "Skor verisi güncel değil.";
-      return;
-    }
-
-    liveMatches = unique(data.matches.map(m => {
-      const date = new Date(m.fixture.timestamp * 1000);
-
-      return {
-        id: String(m.fixture.id),
-        home: m.teams.home.name,
-        away: m.teams.away.name,
-        league: m.league.name,
-        score: m.goals.home != null &&
-          m.goals.away != null
-          ? m.goals.home + " - " + m.goals.away
-          : "–",
-        state: "in",
-        status: m.fixture.status.elapsed != null
-          ? m.fixture.status.elapsed + " dk"
-          : m.fixture.status.short,
-        date: dateISO(date),
-        time: timeTR(date),
-        timestamp: date.getTime()
-      };
-    }));
-
-    liveError = "";
-
-  } catch {
-    liveMatches = [];
-    liveError = "Skor verisine ulaşılamadı.";
-  } finally {
-    liveLoading = false;
-    renderHome();
-    if (mode === "live") renderBulletin();
-  }
-}
-
-function liveStatus() {
-  if (liveLoading && !lastUpdate) {
-    return "Maçlar yükleniyor...";
-  }
-
-  if (liveError) return liveError;
-
-  return lastUpdate
-    ? "API-Football • Son veri: " +
-      timeTR(lastUpdate) + " TSİ • Yaklaşık 30 dk aralıklarla güncellenir."
-    : "Skorlar kontrol ediliyor.";
-}
-  
 function dailyMatch(m) {
   const f = m.fixture;
   const d = new Date(f.timestamp * 1000);
@@ -2283,7 +1855,9 @@ function renderBulletin() {
   const live = mode === "live";
 
   $("bulletinTitle").textContent =
-    live ? "Canlı Bülten" : "Bugünkü Maçlar";
+    detailOpen && selectedMatch
+      ? selectedMatch.home + " - " + selectedMatch.away
+      : (live ? "Canlı Bülten" : "Bugünkü Maçlar");
 
   $("liveTab").classList.toggle("active",live);
   $("upcomingTab").classList.toggle("active",!live);
@@ -2300,8 +1874,14 @@ function renderBulletin() {
     ? pool.map(m => matchCard(m,mode)).join("")
     : '<div class="empty">Görüntülenecek maç bulunmuyor.</div>';
 
-  if (selectedMatch) renderDetail();
-  else $("detailView").classList.add("hidden");
+  if (detailOpen && selectedMatch) {
+    $("bulletinListWrap").classList.add("hidden");
+    renderDetail();
+  } else {
+    detailOpen = false;
+    $("bulletinListWrap").classList.remove("hidden");
+    $("detailView").classList.add("hidden");
+  }
 }
 
 function renderDetail() {
@@ -2328,6 +1908,32 @@ document.querySelectorAll("button").forEach(b => {
   if (b.getAttribute("onclick") === "goMode('upcoming')") {
     b.textContent = "📅 Bugünkü Maçlar";
   }
+});
+
+/* SİTEYİ BAŞLAT */
+
+restoreCoupon();
+
+renderCoupon();
+
+renderHome();
+
+loadLive();
+
+setInterval(loadLive,30000);
+
+document.addEventListener("visibilitychange",()=>{
+
+if(!document.hidden&&
+
+(!lastUpdate||
+
+Date.now()-lastUpdate.getTime()>30000)){
+
+loadLive();
+
+}
+
 });
 </script>
 
