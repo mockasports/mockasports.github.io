@@ -123,6 +123,14 @@ font-weight:bold;
 padding:12px;
 }
 
+.league-group-title{
+font-size:12px;
+font-weight:bold;
+color:var(--gold);
+padding:8px 4px 2px;
+border-bottom:1px solid var(--border);
+}
+
 .status{
 font-size:11px;
 color:var(--muted);
@@ -326,6 +334,7 @@ padding-bottom:25px;
 }
 
 #walletScreen{z-index:70}
+#authGate{z-index:100}
 
 .panel{
 background:var(--card);
@@ -403,7 +412,48 @@ text-align:left;
 
 <body>
 
-<div class="app">
+<!-- ZORUNLU HESAP GİRİŞ KAPI EKRANI -->
+<div class="screen" id="authGate">
+  <header>
+    <div class="brand">
+      Moçka Canlı Bahis
+      <small>GÜVENLİ GİRİŞ</small>
+    </div>
+    <span class="balance">KİLİTLİ</span>
+  </header>
+
+  <div class="banner">
+    <h1>MOÇKA SPORT</h1>
+    <strong>HESAP GEREKLİ</strong>
+    <p>Siteye girmek için hesap açın veya şifrenizle giriş yapın.</p>
+  </div>
+
+  <div class="tabs">
+    <button class="tab active" id="gateTabRegister" onclick="setGateTab('register')">Hesap Aç</button>
+    <button class="tab" id="gateTabLogin" onclick="setGateTab('login')">Giriş Yap</button>
+  </div>
+
+  <div class="panel" id="gateRegisterPanel">
+    <h3>Yeni Hesap Aç</h3>
+    <input class="input" id="gateRegName" placeholder="İsim" maxlength="30">
+    <input class="input" id="gateRegPhone" type="tel" placeholder="Telefon numarası" maxlength="20">
+    <input class="input" id="gateRegPass" type="password" placeholder="Şifre (en az 4 karakter)" maxlength="40">
+    <button class="btn-green" onclick="gateRegister()">Hesap Aç ve Siteye Gir</button>
+  </div>
+
+  <div class="panel hidden" id="gateLoginPanel">
+    <h3>Mevcut Hesaba Giriş</h3>
+    <input class="input" id="gateLoginPhone" type="tel" placeholder="Telefon numarası" maxlength="20">
+    <input class="input" id="gateLoginPass" type="password" placeholder="Şifre" maxlength="40">
+    <button class="btn-green" onclick="gateLogin()">Giriş Yap</button>
+  </div>
+
+  <div class="panel">
+    <p id="gateMsg" class="gold" style="margin:0;"></p>
+  </div>
+</div>
+
+<div class="app hidden" id="protectedApp">
 
 <!-- ANA SAYFA -->
 
@@ -431,11 +481,15 @@ Anasayfa
 </button>
 
 <button class="tab" onclick="goMode('live')">
-🔴 Canlı Bülten
+🔴 Oynanan
 </button>
 
 <button class="tab" onclick="goMode('upcoming')">
-📅 20 Gün Fikstür
+📅 Oynanacak
+</button>
+
+<button class="tab" onclick="goMode('finished')">
+✓ Oynanmış
 </button>
 
 <button class="tab" onclick="showView('promos')">
@@ -446,10 +500,10 @@ Kampanyalar
 <div class="banner">
 <h1>MOÇKA SPORT</h1>
 <strong>CANLI FUTBOL &amp; FİKSTÜR</strong>
-<p>Canlı maç skorları ve bahis oranları</p>
+<p>Oynanan, oynanacak ve oynanmış maçlar</p>
 </div>
 
-<div class="title">⚽ Canlı Futbol Maçları</div>
+<div class="title">🔴 Oynanan Maçlar</div>
 
 <div class="status" id="homeStatus"></div>
 
@@ -460,30 +514,30 @@ Kampanyalar
 <div class="tiles">
 
 <button class="tile" onclick="goMode('live')">
-<span>⚽</span>
-Canlı Maçlar
+<span>🔴</span>
+Oynanan
 </button>
 
 <button class="tile" onclick="goMode('upcoming')">
 <span>📅</span>
-Fikstür
+Oynanacak
 </button>
 
-<button class="tile" onclick="openCoupon()">
-<span>🧾</span>
-Kuponum
+<button class="tile" onclick="goMode('finished')">
+<span>✓</span>
+Oynanmış
 </button>
 
 </div>
 </section>
 
-<!-- CANLI BÜLTEN -->
+<!-- BÜLTEN (3 AYRI BÖLÜM + LİG FİLTRE) -->
 
 <section id="bulletinView" class="hidden">
 
 <header>
 <button class="balance" onclick="handleBulletinBack()">‹</button>
-<strong id="bulletinTitle">Canlı Bülten</strong>
+<strong id="bulletinTitle">Oynanan Maçlar</strong>
 <button class="balance" onclick="reloadData()">↻</button>
 </header>
 
@@ -492,15 +546,22 @@ Kuponum
 
 <button class="tab active" id="liveTab"
 onclick="goMode('live')">
-🔴 Canlı Maçlar
+🔴 Oynanan
 </button>
 
 <button class="tab" id="upcomingTab"
 onclick="goMode('upcoming')">
-📅 20 Gün Fikstür
+📅 Oynanacak
+</button>
+
+<button class="tab" id="finishedTab"
+onclick="goMode('finished')">
+✓ Oynanmış
 </button>
 
 </div>
+
+<div class="tabs" id="leagueFilters"></div>
 
 <div class="status" id="bulletinStatus"></div>
 
@@ -647,6 +708,9 @@ Kaydet
 </button>
 
 <div class="panel">
+<button class="btn-red" onclick="logoutSession()">
+Çıkış Yap (Ekranı Kilitle)
+</button>
 <button class="btn-red" onclick="clearProfile()">
 Profili Kaldır
 </button>
@@ -741,10 +805,12 @@ const ZONE = "Europe/Istanbul";
 
 let liveMatches = [];
 let upcomingMatches = [];
+let finishedMatches = [];
 let selectedMatch = null;
 let detailOpen = false;
 
 let mode = "live";
+let leagueFilter = "all";
 let marketFilter = "all";
 
 let liveLoading = false;
@@ -791,6 +857,89 @@ return false;
 }
 
 }
+
+/* HESAP KAPI GÜVENLİĞİ */
+
+function getAccount(){
+  const acc = read("mocka_account", null);
+  return acc && acc.phone && acc.pass ? acc : null;
+}
+
+function isUnlocked(){
+  const sess = read("mocka_session", null);
+  return !!(sess && sess.unlocked && getAccount());
+}
+
+function setGateTab(tab){
+  const isReg = tab !== "login";
+  $("gateTabRegister").classList.toggle("active", isReg);
+  $("gateTabLogin").classList.toggle("active", !isReg);
+  $("gateRegisterPanel").classList.toggle("hidden", !isReg);
+  $("gateLoginPanel").classList.toggle("hidden", isReg);
+  $("gateMsg").textContent = "";
+}
+
+function enforceAuthGate(msg){
+  const acc = getAccount();
+  if(!isUnlocked()){
+    $("protectedApp").classList.add("hidden");
+    $("accountScreen").classList.add("hidden");
+    $("walletScreen").classList.add("hidden");
+    $("couponScreen").classList.add("hidden");
+    $("authGate").classList.remove("hidden");
+    setGateTab(acc ? "login" : "register");
+    if(acc && !$("gateLoginPhone").value) $("gateLoginPhone").value = acc.phone;
+    $("gateMsg").textContent = msg || (acc
+      ? "Devam etmek için şifrenizle giriş yapın."
+      : "Önce hesap açın; hesap açmadan site içeriği görünmez.");
+    return false;
+  }
+  $("authGate").classList.add("hidden");
+  $("protectedApp").classList.remove("hidden");
+  return true;
+}
+
+function gateRegister(){
+  const name = $("gateRegName").value.trim();
+  const phone = $("gateRegPhone").value.trim();
+  const pass = $("gateRegPass").value;
+  if(!name || !phone || pass.length < 4){
+    $("gateMsg").textContent = "İsim, telefon ve en az 4 karakterli şifre girin.";
+    return;
+  }
+  write("mocka_account", { name, phone, pass });
+  write("mocka_session", { unlocked: true });
+  write("mocka_profile", name.slice(0, 24));
+  $("nickname").value = name.slice(0, 24);
+  $("profileIcon").textContent = name.slice(0, 2).toLocaleUpperCase("tr-TR");
+  $("gateRegPass").value = "";
+  enforceAuthGate();
+}
+
+function gateLogin(){
+  const acc = getAccount();
+  const phone = $("gateLoginPhone").value.trim();
+  const pass = $("gateLoginPass").value;
+  if(!acc){
+    setGateTab("register");
+    $("gateMsg").textContent = "Kayıtlı hesap bulunamadı, önce hesap açın.";
+    return;
+  }
+  if(phone !== acc.phone || pass !== acc.pass){
+    $("gateMsg").textContent = "Telefon veya şifre hatalı.";
+    return;
+  }
+  write("mocka_session", { unlocked: true });
+  $("gateLoginPass").value = "";
+  enforceAuthGate();
+}
+
+function logoutSession(){
+  write("mocka_session", { unlocked: false });
+  enforceAuthGate("Oturum kilitlendi. Tekrar girmek için şifrenizi yazın.");
+}
+
+/* TARİH & VERİ */
 
 function dateISO(date){
 
@@ -905,53 +1054,29 @@ async function fetchDay(date){
 
 const url = new URL(API);
 
-url.searchParams.set(
-"dates",
-date.replace(/-/g,"")
-);
-
+url.searchParams.set("dates", date.replace(/-/g,""));
 url.searchParams.set("limit","1000");
 
 const controller = new AbortController();
-
-const timeout = setTimeout(
-()=>controller.abort(),12000
-);
+const timeout = setTimeout(()=>controller.abort(),12000);
 
 try{
 
 const response = await fetch(url,{
-
 cache:"no-store",
-
 credentials:"omit",
-
 signal:controller.signal
-
 });
 
-if(!response.ok){
-
-throw new Error("HTTP "+response.status);
-
-}
+if(!response.ok) throw new Error("HTTP "+response.status);
 
 const data = await response.json();
+if(!Array.isArray(data.events)) throw new Error("Veri alınamadı");
 
-if(!Array.isArray(data.events)){
-
-throw new Error("Veri alınamadı");
-
-}
-
-return data.events
-.map(normalizeEvent)
-.filter(Boolean);
+return data.events.map(normalizeEvent).filter(Boolean);
 
 }finally{
-
 clearTimeout(timeout);
-
 }
 
 }
@@ -959,41 +1084,136 @@ clearTimeout(timeout);
 function unique(matches){
 
 return Array.from(
-
-new Map(
-matches.map(m=>[m.id,m])
-).values()
-
+new Map(matches.map(m=>[m.id,m])).values()
 ).sort((a,b)=>a.timestamp-b.timestamp);
 
+}
+
+function dailyMatch(m) {
+  const f = m.fixture;
+  const d = new Date(f.timestamp * 1000);
+  const s = f.status.short;
+
+  const active = ["1H","HT","2H","ET","BT","P","LIVE","INT"];
+  const finished = ["FT","AET","PEN","AWD","WO"];
+
+  const state = active.includes(s) ? "in"
+    : finished.includes(s) ? "post"
+    : ["NS","TBD"].includes(s) ? "pre" : "other";
+
+  const labels = {
+    NS: timeTR(d) + " TSİ",
+    TBD: "Saat belirsiz",
+    FT: "Maç bitti",
+    AET: "Maç bitti",
+    PEN: "Maç bitti",
+    HT: "Devre arası",
+    BT: "Uzatma arası",
+    P: "Penaltılar",
+    INT: "Ara verildi",
+    PST: "Ertelendi",
+    CANC: "İptal edildi",
+    SUSP: "Askıya alındı",
+    ABD: "Yarıda kaldı",
+    AWD: "Hükmen sonuç",
+    WO: "Hükmen sonuç"
+  };
+
+  return {
+    id: String(f.id),
+    home: m.teams.home.name,
+    away: m.teams.away.name,
+    league: m.league.name || "Genel Lig",
+    score: state === "pre" ? "vs"
+      : m.goals.home != null && m.goals.away != null
+      ? m.goals.home + " - " + m.goals.away : "–",
+    state: state,
+    status: labels[s] || (f.status.elapsed != null ? f.status.elapsed + " dk" : s),
+    date: dateISO(d),
+    time: timeTR(d),
+    timestamp: d.getTime()
+  };
+}
+
+async function loadLive() {
+  if (liveLoading) return;
+  liveLoading = true;
+  renderHome();
+
+  try {
+    const url = "https://raw.githubusercontent.com/mockasports/mockasports.github.io/main/scores.json";
+    const r = await fetch(url + "?t=" + Math.floor(Date.now()/60000), {
+      cache: "no-store",
+      signal: AbortSignal.timeout ? AbortSignal.timeout(15000) : undefined
+    });
+
+    if (r.ok) {
+      const data = await r.json();
+      const updated = new Date(data.updated);
+      if (Array.isArray(data.today) && Number.isFinite(updated.getTime()) && data.date === dateISO(new Date())) {
+        const all = unique(data.today.map(dailyMatch));
+        liveMatches = all.filter(m => m.state === "in");
+        upcomingMatches = all.filter(m => m.state === "pre");
+        finishedMatches = all.filter(m => m.state === "post");
+        lastUpdate = updated;
+        liveError = "";
+        upcomingError = "";
+        return;
+      }
+    }
+    throw new Error("scores.json");
+  } catch {
+    try {
+      const res = await Promise.allSettled([fetchDay(dayOffset(-1)), fetchDay(dayOffset(0)), fetchDay(dayOffset(1))]);
+      const ok = res.filter(x => x.status === "fulfilled").flatMap(x => x.value);
+      const all = unique(ok);
+      liveMatches = all.filter(m => m.state === "in");
+      upcomingMatches = all.filter(m => m.state === "pre");
+      finishedMatches = all.filter(m => m.state === "post");
+      lastUpdate = new Date();
+      liveError = ok.length ? "" : "Güncel maç verisi bekleniyor.";
+    } catch {
+      liveMatches = [];
+      upcomingMatches = [];
+      finishedMatches = [];
+      liveError = "Güncel maç verisi bekleniyor.";
+    }
+  } finally {
+    liveLoading = false;
+    renderHome();
+    renderBulletin();
+  }
+}
+
+function loadUpcoming() {
+  loadLive();
+}
+
+function liveStatus() {
+  if (liveError) return liveError;
+  return lastUpdate
+    ? "Son veri: " + timeTR(lastUpdate) + " TSİ"
+    : "Maçlar yükleniyor...";
 }
 
 /* MENÜLER */
 
 function showView(name){
-
-["home","bulletin","promos"].forEach(x=>{
-
-$(x+"View").classList.toggle("hidden",x!==name);
-
-});
-
-if(name==="bulletin") renderBulletin();
-
-window.scrollTo(0,0);
-
+  if(!enforceAuthGate()) return;
+  ["home","bulletin","promos"].forEach(x=>{
+    $(x+"View").classList.toggle("hidden",x!==name);
+  });
+  if(name==="bulletin") renderBulletin();
+  window.scrollTo(0,0);
 }
 
 function goMode(next){
-
-mode = next;
-selectedMatch = null;
-detailOpen = false;
-
-showView("bulletin");
-
-if(mode==="upcoming") loadUpcoming();
-
+  if(!enforceAuthGate()) return;
+  mode = next;
+  leagueFilter = "all";
+  selectedMatch = null;
+  detailOpen = false;
+  showView("bulletin");
 }
 
 function handleBulletinBack(){
@@ -1007,26 +1227,18 @@ function handleBulletinBack(){
 }
 
 function reloadData(){
-
-if(mode==="live") loadLive();
-
-else loadUpcoming(true);
-
+  if(!enforceAuthGate()) return;
+  loadLive();
 }
 
 function openScreen(id){
-
-$(id).classList.remove("hidden");
-
-if(id==="walletScreen"){
-
-$("walletMsg").textContent="";
-
-}
-
+  if(!enforceAuthGate()) return;
+  $(id).classList.remove("hidden");
+  if(id==="walletScreen") $("walletMsg").textContent = "";
 }
 
 function openWallet(tab){
+  if(!enforceAuthGate()) return;
   setWalletTab(tab || "deposit");
   openScreen("walletScreen");
 }
@@ -1063,774 +1275,42 @@ function submitWithdraw(){
 }
 
 function closeScreen(id){
-
-$(id).classList.add("hidden");
-
+  $(id).classList.add("hidden");
 }
 
-/* BAHİS SEÇENEKLERİ */
+/* LİG GRUPLAMA & LİSTELEME */
 
-const filters = [
-
-["all","Tümü"],
-
-["main","Maç Sonucu"],
-
-["half","Yarılar"],
-
-["goals","Goller"],
-
-["handicap","Handikap"],
-
-["score","Doğru Skor"],
-
-["corners","Korner"],
-
-["cards","Kartlar"]
-
-];
-
-function setMarketFilter(filter){
-
-marketFilter=filter;
-
-renderMarkets();
-
+function poolByMode(m){
+  if(m === "upcoming") return upcomingMatches;
+  if(m === "finished") return finishedMatches;
+  return liveMatches;
 }
 
-function renderMarkets(){
-
-if(!selectedMatch) return;
-
-const m=selectedMatch;
-
-$("marketFilters").innerHTML=filters.map(f=>`
-
-<button class="tab ${marketFilter===f[0]?"active":""}"
-
-onclick="setMarketFilter('${f[0]}')">
-
-${f[1]}
-
-</button>
-
-`).join("");
-
-const markets=[];
-
-function add(category,name,options){
-
-markets.push({category,name,options});
-
+function modeTitle(m){
+  if(m === "upcoming") return "Oynanacak Maçlar";
+  if(m === "finished") return "Oynanmış Maçlar";
+  return "Oynanan Maçlar";
 }
 
-function totals(category,prefix,lines){
-
-lines.forEach((line,i)=>{
-
-add(category,prefix+" "+line,[
-
-[line+" Üst",1.70+i*0.20],
-
-[line+" Alt",2.10-i*0.10]
-
-]);
-
-});
-
+function groupByLeague(matches){
+  const map = new Map();
+  matches.forEach(m => {
+    const lg = m.league || "Genel Lig";
+    if(!map.has(lg)) map.set(lg, []);
+    map.get(lg).push(m);
+  });
+  return Array.from(map.entries());
 }
 
-/* MAÇ SONUCU */
-
-add("main","Maç Sonucu — 1X2",[
-
-[m.home,2.25],
-
-["Berabere",3.20],
-
-[m.away,2.85]
-
-]);
-
-add("main","Çifte Şans",[
-
-["1X",1.30],
-
-["12",1.35],
-
-["X2",1.45]
-
-]);
-
-add("main","Beraberlikte İade",[
-
-[m.home,1.85],
-
-[m.away,1.95]
-
-]);
-
-/* İLK VE İKİNCİ YARI */
-
-add("half","İlk Yarı Sonucu",[
-
-[m.home,2.75],
-
-["Berabere",1.90],
-
-[m.away,3.10]
-
-]);
-
-add("half","İkinci Yarı Sonucu",[
-
-[m.home,2.30],
-
-["Berabere",2.45],
-
-[m.away,2.90]
-
-]);
-
-add("half","İlk Yarı / Maç Sonucu",[
-
-["1/1",3.50],
-
-["1/X",9.00],
-
-["1/2",15.00],
-
-["X/1",5.50],
-
-["X/X",4.50],
-
-["X/2",6.00],
-
-["2/1",16.00],
-
-["2/X",10.00],
-
-["2/2",4.50]
-
-]);
-
-totals("half","İlk Yarı Gol Alt/Üst",[
-
-"0.5","1.5","2.5"
-
-]);
-
-totals("half","İkinci Yarı Gol Alt/Üst",[
-
-"0.5","1.5","2.5"
-
-]);
-
-/* GOL SEÇENEKLERİ */
-
-totals("goals","Toplam Gol Alt/Üst",[
-
-"0.5","1.5","2.5","3.5","4.5","5.5"
-
-]);
-
-add("goals","Karşılıklı Gol",[
-
-["Var",1.85],
-
-["Yok",1.95]
-
-]);
-
-add("goals","Toplam Gol Sayısı",[
-
-["0-1 Gol",2.80],
-
-["2-3 Gol",1.90],
-
-["4+ Gol",3.40]
-
-]);
-
-add("goals","İlk Golü Atan Takım",[
-
-[m.home,1.80],
-
-[m.away,2.10],
-
-["Gol Olmaz",8.00]
-
-]);
-
-add("goals","Toplam Gol Tek / Çift",[
-
-["Tek",1.90],
-
-["Çift",1.90]
-
-]);
-
-totals("goals","Ev Sahibi Gol",[
-
-"0.5","1.5","2.5"
-
-]);
-
-totals("goals","Deplasman Gol",[
-
-"0.5","1.5","2.5"
-
-]);
-
-/* HANDİKAP */
-
-add("handicap","Handikap -1",[
-
-["Ev -1",2.80],
-
-["Berabere",3.40],
-
-["Deplasman +1",1.70]
-
-]);
-
-add("handicap","Handikap +1",[
-
-["Ev +1",1.60],
-
-["Berabere",3.50],
-
-["Deplasman -1",3.20]
-
-]);
-
-add("handicap","Handikap -2",[
-
-["Ev -2",5.00],
-
-["Berabere",4.00],
-
-["Deplasman +2",1.25]
-
-]);
-
-/* DOĞRU SKOR */
-
-const scores=[];
-
-for(let a=0;a<=3;a++){
-
-for(let b=0;b<=3;b++){
-
-scores.push([a+" - "+b,6+(a+b)*1.5]);
-
-}
-
-}
-
-scores.push(["Diğer",12.00]);
-
-add("score","Doğru Skor",scores);
-
-/* KORNER */
-
-totals("corners","Toplam Korner Alt/Üst",[
-
-"7.5","8.5","9.5","10.5","11.5"
-
-]);
-
-add("corners","En Çok Korner",[
-
-[m.home,1.90],
-
-["Eşit",5.00],
-
-[m.away,2.00]
-
-]);
-
-/* KARTLAR */
-
-totals("cards","Toplam Kart Alt/Üst",[
-
-"2.5","3.5","4.5","5.5","6.5"
-
-]);
-
-add("cards","Kırmızı Kart Olur Mu?",[
-
-["Evet",3.50],
-
-["Hayır",1.30]
-
-]);
-
-add("cards","En Çok Kart",[
-
-[m.home,2.00],
-
-["Eşit",4.20],
-
-[m.away,2.10]
-
-]);
-
-const visible=markets.filter(
-
-x=>marketFilter==="all"||
-x.category===marketFilter
-
-);
-
-$("markets").innerHTML=visible.map(market=>{
-
-const key=m.id+"::"+market.name;
-
-const options=market.options.map(option=>{
-
-const label=option[0];
-
-const odd=Number(option[1]);
-
-const active=picks.get(key)?.label===label;
-
-return `
-
-<button class="odd ${active?"active":""}"
-
-data-pick="${esc(key)}"
-
-data-market="${esc(market.name)}"
-
-data-label="${esc(label)}"
-
-data-odd="${odd}">
-
-${esc(label)}
-
-<strong>${odd.toFixed(2)}</strong>
-
-</button>
-
-`;
-
-}).join("");
-
-return `
-
-<div class="market">
-
-<button class="market-head" data-toggle-market>
-
-📌 ${esc(market.name)} ▾
-
-</button>
-
-<div class="odds">${options}</div>
-
-</div>
-
-`;
-
-}).join("");
-
-}
-
-/* MAÇ VE ORAN SEÇME */
-
-document.addEventListener("click",event=>{
-
-const match=event.target.closest("[data-match]");
-
-if(match){
-
-mode=match.dataset.mode;
-
-const pool=mode==="live"
-
-? liveMatches
-
-: upcomingMatches;
-
-selectedMatch=pool.find(
-
-m=>m.id===match.dataset.match
-
-);
-
-marketFilter="all";
-detailOpen=true;
-
-showView("bulletin");
-
-return;
-
-}
-
-const toggle=event.target.closest("[data-toggle-market]");
-
-if(toggle){
-
-toggle.nextElementSibling.classList.toggle("hidden");
-
-return;
-
-}
-
-const odd=event.target.closest("[data-pick]");
-
-if(odd && selectedMatch){
-
-const key=odd.dataset.pick;
-
-if(picks.get(key)?.label===odd.dataset.label){
-
-picks.delete(key);
-
-}else{
-
-if(!picks.has(key)&&picks.size>=50) return;
-
-picks.set(key,{
-
-key:key,
-
-match:selectedMatch.home+" - "+selectedMatch.away,
-
-market:odd.dataset.market,
-
-label:odd.dataset.label,
-
-odd:Number(odd.dataset.odd)
-
-});
-
-}
-
-renderMarkets();
-
-renderCoupon();
-
-return;
-
-}
-
-const remove=event.target.closest("[data-remove]");
-
-if(remove){
-
-picks.delete(remove.dataset.remove);
-
-renderCoupon();
-
-renderMarkets();
-
-}
-
-});
-
-/* KUPON SİSTEMİ */
-
-function renderCoupon(){
-
-const list=Array.from(picks.values());
-
-const total=list.length
-
-? list.reduce((a,b)=>a*b.odd,1)
-
-: 0;
-
-$("couponCount").textContent=list.length+" Seçim";
-
-$("couponOdd").textContent=total.toFixed(2);
-
-$("couponSummary").textContent=
-
-"Toplam oran: "+total.toFixed(2);
-
-$("couponList").innerHTML=list.length
-
-? list.map(p=>`
-
-<div class="pick">
-
-<div>
-
-<strong>${esc(p.match)}</strong>
-
-<p>${esc(p.market)} : ${esc(p.label)}</p>
-
-</div>
-
-<span class="gold">
-
-${p.odd.toFixed(2)}
-
-</span>
-
-<button class="balance"
-
-data-remove="${esc(p.key)}">✕</button>
-
-</div>
-
-`).join("")
-
-: '<div class="panel">Henüz seçim yapılmadı.</div>';
-
-}
-
-function openCoupon(){
-
-renderCoupon();
-
-openScreen("couponScreen");
-
-}
-
-function saveCoupon(){
-
-const saved=write(
-
-"mocka_picks",
-
-Array.from(picks.values())
-
-);
-
-$("couponSummary").textContent=saved
-
-? "Seçimler bu cihazda kaydedildi."
-
-: "Seçimler kaydedilemedi.";
-
-}
-
-function clearCoupon(){
-
-picks.clear();
-
-write("mocka_picks",[]);
-
-renderCoupon();
-
-renderMarkets();
-
-}
-
-function restoreCoupon(){
-
-const list=read("mocka_picks",[]);
-
-if(!Array.isArray(list)) return;
-
-list.forEach(p=>{
-
-if(p&&
-
-typeof p.key==="string"&&
-
-typeof p.match==="string"&&
-
-typeof p.label==="string"&&
-
-typeof p.market==="string"&&
-
-Number.isFinite(p.odd)&&p.odd>0){
-
-picks.set(p.key,p);
-
-}
-
-});
-
-}
-
-/* HESAP VE TEMA */
-
-function saveProfile(){
-
-const name=$("nickname").value.trim().slice(0,24);
-
-const saved=write("mocka_profile",name);
-
-$("profileIcon").textContent=
-
-name?name.slice(0,2).toLocaleUpperCase("tr-TR"):"HESAP";
-
-$("profileMsg").textContent=
-
-saved?"Takma ad kaydedildi.":"Kaydedilemedi.";
-
-}
-
-function clearProfile(){
-
-write("mocka_profile","");
-
-$("nickname").value="";
-
-$("profileIcon").textContent="HESAP";
-
-$("profileMsg").textContent="Profil kaldırıldı.";
-
-}
-
-function toggleTheme(){
-
-const light=document.body.classList.toggle("light");
-
-write("mocka_theme",light);
-
-}
-
-const savedName=read("mocka_profile","");
-
-if(typeof savedName==="string"){
-
-$("nickname").value=savedName;
-
-if(savedName){
-
-$("profileIcon").textContent=
-
-savedName.slice(0,2).toLocaleUpperCase("tr-TR");
-
-}
-
-}
-
-document.body.classList.toggle(
-
-"light",
-
-Boolean(read("mocka_theme",false))
-
-);
-
-/* GÜNLÜK VE CANLI VERİ */
-
-function dailyMatch(m) {
-  const f = m.fixture;
-  const d = new Date(f.timestamp * 1000);
-  const s = f.status.short;
-
-  const active = ["1H","HT","2H","ET","BT","P","LIVE","INT"];
-  const finished = ["FT","AET","PEN","AWD","WO"];
-
-  const state = active.includes(s) ? "in"
-    : finished.includes(s) ? "post"
-    : ["NS","TBD"].includes(s) ? "pre" : "other";
-
-  const labels = {
-    NS: timeTR(d) + " TSİ",
-    TBD: "Saat belirsiz",
-    FT: "Maç bitti",
-    AET: "Maç bitti",
-    PEN: "Maç bitti",
-    HT: "Devre arası",
-    BT: "Uzatma arası",
-    P: "Penaltılar",
-    INT: "Ara verildi",
-    PST: "Ertelendi",
-    CANC: "İptal edildi",
-    SUSP: "Askıya alındı",
-    ABD: "Yarıda kaldı",
-    AWD: "Hükmen sonuç",
-    WO: "Hükmen sonuç"
-  };
-
-  return {
-    id: String(f.id),
-    home: m.teams.home.name,
-    away: m.teams.away.name,
-    league: m.league.name,
-    score: state === "pre" ? "vs"
-      : m.goals.home != null && m.goals.away != null
-      ? m.goals.home + " - " + m.goals.away : "–",
-    state: state,
-    status: labels[s] || (f.status.elapsed != null
-      ? f.status.elapsed + " dk" : s),
-    date: dateISO(d),
-    time: timeTR(d),
-    timestamp: d.getTime()
-  };
-}
-
-async function loadLive() {
-  if (liveLoading) return;
-  liveLoading = true;
-  renderHome();
-
-  try {
-    const url = "https://raw.githubusercontent.com/mockasports/mockasports.github.io/main/scores.json";
-    const r = await fetch(url + "?t=" +
-      Math.floor(Date.now()/60000), {
-      cache: "no-store",
-      signal: AbortSignal.timeout(15000)
-    });
-
-    if (!r.ok) throw new Error();
-
-    const data = await r.json();
-    const updated = new Date(data.updated);
-
-    if (!Array.isArray(data.today) ||
-        !Number.isFinite(updated.getTime())) {
-      throw new Error();
-    }
-
-    if (data.date !== dateISO(new Date())) {
-      throw new Error("Yeni günün maçları bekleniyor.");
-    }
-
-    if (Date.now() - updated.getTime() > 3600000) {
-      throw new Error("Güncel skor verisi bekleniyor.");
-    }
-
-    upcomingMatches = unique(data.today.map(dailyMatch));
-    liveMatches = upcomingMatches.filter(m => m.state === "in");
-
-    lastUpdate = updated;
-    liveError = "";
-    upcomingError = "";
-
-  } catch {
-    upcomingMatches = [];
-    liveMatches = [];
-    liveError = "Güncel maç verisi bekleniyor.";
-  } finally {
-    liveLoading = false;
-    renderHome();
-    renderBulletin();
-  }
-}
-
-function loadUpcoming() {
-  loadLive();
-}
-
-function liveStatus() {
-  if (liveError) return liveError;
-
-  return lastUpdate
-    ? "API-Football • Son veri: " +
-      timeTR(lastUpdate) + " TSİ • Yaklaşık 20 dk"
-    : "Maçlar yükleniyor...";
-}
-
-function matchCard(m, type) {
+function matchCard(m, type){
+  const cls = m.state === "in" ? "live" : "gold";
   return `
     <button class="match ${selectedMatch?.id===m.id?"selected":""}"
       data-match="${esc(m.id)}"
       data-mode="${type}">
       <div class="match-top">
         <span>${esc(m.league)}</span>
-        <span class="${m.state==="in"?"live":"gold"}">
-          ${esc(m.status)}
-        </span>
+        <span class="${cls}">${esc(m.status)}</span>
       </div>
       <div class="teams">
         <span>${esc(m.home)}</span>
@@ -1840,39 +1320,47 @@ function matchCard(m, type) {
     </button>`;
 }
 
-function renderHome() {
-  $("homeStatus").previousElementSibling.textContent =
-    "⚽ Bugünkü Maçlar";
-
-  $("homeStatus").textContent = liveStatus();
-
-  $("homeMatches").innerHTML = upcomingMatches.length
-    ? upcomingMatches.map(m => matchCard(m,"upcoming")).join("")
-    : '<div class="empty">Görüntülenecek maç bulunmuyor.</div>';
+function renderGroupedMatches(matches, type){
+  if(!matches.length) return '<div class="empty">Bu kategoride maç bulunmuyor.</div>';
+  return groupByLeague(matches).map(([lg, items]) =>
+    '<div class="league-group-title">' + esc(lg) + ' (' + items.length + ')</div>' +
+    items.map(m => matchCard(m, type)).join("")
+  ).join("");
 }
 
-function renderBulletin() {
-  const live = mode === "live";
+function renderHome(){
+  $("homeStatus").textContent = liveStatus();
+  $("homeMatches").innerHTML = renderGroupedMatches(liveMatches.slice(0, 12), "live");
+}
+
+function renderBulletin(){
+  const pool = poolByMode(mode);
 
   $("bulletinTitle").textContent =
     detailOpen && selectedMatch
       ? selectedMatch.home + " - " + selectedMatch.away
-      : (live ? "Canlı Bülten" : "Bugünkü Maçlar");
+      : modeTitle(mode);
 
-  $("liveTab").classList.toggle("active",live);
-  $("upcomingTab").classList.toggle("active",!live);
+  $("liveTab").classList.toggle("active", mode === "live");
+  $("upcomingTab").classList.toggle("active", mode === "upcoming");
+  $("finishedTab").classList.toggle("active", mode === "finished");
 
-  const pool = live ? liveMatches : upcomingMatches;
+  const leagues = Array.from(new Set(pool.map(m => m.league || "Genel Lig")));
+  if(leagueFilter !== "all" && !leagues.includes(leagueFilter)) leagueFilter = "all";
+
+  $("leagueFilters").innerHTML =
+    '<button class="tab ' + (leagueFilter === "all" ? "active" : "") + '" data-league="all">Tüm Ligler</button>' +
+    leagues.map(lg =>
+      '<button class="tab ' + (leagueFilter === lg ? "active" : "") + '" data-league="' + esc(lg) + '">' + esc(lg) + '</button>'
+    ).join("");
+
+  const filtered = leagueFilter === "all" ? pool : pool.filter(m => (m.league || "Genel Lig") === leagueFilter);
 
   $("bulletinStatus").textContent = liveStatus();
-  $("matchCount").textContent = pool.length + " Maç";
+  $("matchCount").textContent = filtered.length + " Maç";
 
-  selectedMatch = pool.find(m => m.id === selectedMatch?.id)
-    || null;
-
-  $("bulletinMatches").innerHTML = pool.length
-    ? pool.map(m => matchCard(m,mode)).join("")
-    : '<div class="empty">Görüntülenecek maç bulunmuyor.</div>';
+  selectedMatch = filtered.find(m => m.id === selectedMatch?.id) || null;
+  $("bulletinMatches").innerHTML = renderGroupedMatches(filtered, mode);
 
   if (detailOpen && selectedMatch) {
     $("bulletinListWrap").classList.add("hidden");
@@ -1884,56 +1372,218 @@ function renderBulletin() {
   }
 }
 
-function renderDetail() {
+function renderDetail(){
   if (!selectedMatch) return;
-
   const m = selectedMatch;
-
   $("detailView").classList.remove("hidden");
   $("detailLeague").textContent = m.league;
   $("detailHome").textContent = m.home;
   $("detailAway").textContent = m.away;
   $("detailScore").textContent = m.score;
   $("detailTime").textContent = m.status;
-
   const showMarkets = m.state === "pre" || m.state === "in";
-
-  $("marketFilters").classList.toggle("hidden",!showMarkets);
-  $("markets").classList.toggle("hidden",!showMarkets);
-
+  $("marketFilters").classList.toggle("hidden", !showMarkets);
+  $("markets").classList.toggle("hidden", !showMarkets);
   if (showMarkets) renderMarkets();
 }
 
-document.querySelectorAll("button").forEach(b => {
-  if (b.getAttribute("onclick") === "goMode('upcoming')") {
-    b.textContent = "📅 Bugünkü Maçlar";
+/* BAHİS SEÇENEKLERİ */
+
+const filters = [
+  ["all","Tümü"],
+  ["main","Maç Sonucu"],
+  ["half","Yarılar"],
+  ["goals","Goller"],
+  ["handicap","Handikap"],
+  ["score","Doğru Skor"],
+  ["corners","Korner"],
+  ["cards","Kartlar"]
+];
+
+function setMarketFilter(filter){
+  marketFilter = filter;
+  renderMarkets();
+}
+
+function renderMarkets(){
+  if(!selectedMatch) return;
+  const m = selectedMatch;
+
+  $("marketFilters").innerHTML = filters.map(f => `
+    <button class="tab ${marketFilter===f[0]?"active":""}" onclick="setMarketFilter('${f[0]}')">${f[1]}</button>
+  `).join("");
+
+  const markets = [];
+  const add = (category,name,options) => markets.push({category,name,options});
+  const totals = (category,prefix,lines) => lines.forEach((line,i)=>add(category,prefix+" "+line,[[line+" Üst",1.70+i*0.20],[line+" Alt",2.10-i*0.10]]));
+
+  add("main","Maç Sonucu — 1X2",[[m.home,2.25],["Berabere",3.20],[m.away,2.85]]);
+  add("main","Çifte Şans",[["1X",1.30],["12",1.35],["X2",1.45]]);
+  add("main","Beraberlikte İade",[[m.home,1.85],[m.away,1.95]]);
+  add("half","İlk Yarı Sonucu",[[m.home,2.75],["Berabere",1.90],[m.away,3.10]]);
+  add("half","İkinci Yarı Sonucu",[[m.home,2.30],["Berabere",2.45],[m.away,2.90]]);
+  totals("half","İlk Yarı Gol Alt/Üst",["0.5","1.5","2.5"]);
+  totals("goals","Toplam Gol Alt/Üst",["0.5","1.5","2.5","3.5","4.5","5.5"]);
+  add("goals","Karşılıklı Gol",[["Var",1.85],["Yok",1.95]]);
+  add("handicap","Handikap -1",[["Ev -1",2.80],["Berabere",3.40],["Deplasman +1",1.70]]);
+
+  const scores = [];
+  for(let a=0;a<=3;a++) for(let b=0;b<=3;b++) scores.push([a+" - "+b,6+(a+b)*1.5]);
+  scores.push(["Diğer",12.00]);
+  add("score","Doğru Skor",scores);
+
+  totals("corners","Toplam Korner Alt/Üst",["7.5","8.5","9.5","10.5","11.5"]);
+  totals("cards","Toplam Kart Alt/Üst",["2.5","3.5","4.5","5.5","6.5"]);
+
+  const visible = markets.filter(x => marketFilter==="all" || x.category===marketFilter);
+  $("markets").innerHTML = visible.map(market => {
+    const key = m.id+"::"+market.name;
+    const options = market.options.map(option => {
+      const label = option[0], odd = Number(option[1]);
+      const active = picks.get(key)?.label === label;
+      return `<button class="odd ${active?"active":""}" data-pick="${esc(key)}" data-market="${esc(market.name)}" data-label="${esc(label)}" data-odd="${odd}">${esc(label)}<strong>${odd.toFixed(2)}</strong></button>`;
+    }).join("");
+    return `<div class="market"><button class="market-head" data-toggle-market>📌 ${esc(market.name)} ▾</button><div class="odds">${options}</div></div>`;
+  }).join("");
+}
+
+/* OLAYLAR */
+
+document.addEventListener("click",event=>{
+  const lgBtn = event.target.closest("[data-league]");
+  if(lgBtn){
+    leagueFilter = lgBtn.dataset.league;
+    renderBulletin();
+    return;
+  }
+
+  const match = event.target.closest("[data-match]");
+  if(match){
+    if(!enforceAuthGate()) return;
+    mode = match.dataset.mode;
+    const pool = poolByMode(mode);
+    selectedMatch = pool.find(m=>m.id===match.dataset.match) || null;
+    marketFilter = "all";
+    detailOpen = true;
+    showView("bulletin");
+    return;
+  }
+
+  const toggle = event.target.closest("[data-toggle-market]");
+  if(toggle){
+    toggle.nextElementSibling.classList.toggle("hidden");
+    return;
+  }
+
+  const odd = event.target.closest("[data-pick]");
+  if(odd && selectedMatch){
+    if(!enforceAuthGate()) return;
+    const key = odd.dataset.pick;
+    if(picks.get(key)?.label === odd.dataset.label){
+      picks.delete(key);
+    }else{
+      if(!picks.has(key) && picks.size>=50) return;
+      picks.set(key,{
+        key:key,
+        match:selectedMatch.home+" - "+selectedMatch.away,
+        market:odd.dataset.market,
+        label:odd.dataset.label,
+        odd:Number(odd.dataset.odd)
+      });
+    }
+    renderMarkets();
+    renderCoupon();
+    return;
+  }
+
+  const remove = event.target.closest("[data-remove]");
+  if(remove){
+    picks.delete(remove.dataset.remove);
+    renderCoupon();
+    renderMarkets();
   }
 });
 
-/* SİTEYİ BAŞLAT */
+/* KUPON & PROFİL */
+
+function renderCoupon(){
+  const list = Array.from(picks.values());
+  const total = list.length ? list.reduce((a,b)=>a*b.odd,1) : 0;
+  $("couponCount").textContent = list.length+" Seçim";
+  $("couponOdd").textContent = total.toFixed(2);
+  $("couponSummary").textContent = "Toplam oran: "+total.toFixed(2);
+  $("couponList").innerHTML = list.length
+    ? list.map(p=>`<div class="pick"><div><strong>${esc(p.match)}</strong><p>${esc(p.market)} : ${esc(p.label)}</p></div><span class="gold">${p.odd.toFixed(2)}</span><button class="balance" data-remove="${esc(p.key)}">✕</button></div>`).join("")
+    : '<div class="panel">Henüz seçim yapılmadı.</div>';
+}
+
+function openCoupon(){
+  if(!enforceAuthGate()) return;
+  renderCoupon();
+  openScreen("couponScreen");
+}
+
+function saveCoupon(){
+  const saved = write("mocka_picks",Array.from(picks.values()));
+  $("couponSummary").textContent = saved ? "Seçimler bu cihazda kaydedildi." : "Seçimler kaydedilemedi.";
+}
+
+function clearCoupon(){
+  picks.clear();
+  write("mocka_picks",[]);
+  renderCoupon();
+  renderMarkets();
+}
+
+function restoreCoupon(){
+  const list = read("mocka_picks",[]);
+  if(!Array.isArray(list)) return;
+  list.forEach(p=>{
+    if(p && typeof p.key==="string" && typeof p.match==="string" && typeof p.label==="string" && typeof p.market==="string" && Number.isFinite(p.odd) && p.odd>0){
+      picks.set(p.key,p);
+    }
+  });
+}
+
+function saveProfile(){
+  const name = $("nickname").value.trim().slice(0,24);
+  const saved = write("mocka_profile",name);
+  $("profileIcon").textContent = name ? name.slice(0,2).toLocaleUpperCase("tr-TR") : "HESAP";
+  $("profileMsg").textContent = saved ? "Takma ad kaydedildi." : "Kaydedilemedi.";
+}
+
+function clearProfile(){
+  write("mocka_profile","");
+  write("mocka_account",null);
+  write("mocka_session",{ unlocked:false });
+  $("nickname").value = "";
+  $("profileIcon").textContent = "HESAP";
+  enforceAuthGate("Profil kaldırıldı. Yeni hesap açın.");
+}
+
+function toggleTheme(){
+  const light = document.body.classList.toggle("light");
+  write("mocka_theme",light);
+}
+
+const savedName = read("mocka_profile","");
+if(typeof savedName==="string"){
+  $("nickname").value = savedName;
+  if(savedName) $("profileIcon").textContent = savedName.slice(0,2).toLocaleUpperCase("tr-TR");
+}
+document.body.classList.toggle("light", Boolean(read("mocka_theme",false)));
+
+/* BAŞLAT */
 
 restoreCoupon();
-
 renderCoupon();
-
+enforceAuthGate();
 renderHome();
-
 loadLive();
 
 setInterval(loadLive,30000);
-
 document.addEventListener("visibilitychange",()=>{
-
-if(!document.hidden&&
-
-(!lastUpdate||
-
-Date.now()-lastUpdate.getTime()>30000)){
-
-loadLive();
-
-}
-
+  if(!document.hidden && (!lastUpdate || Date.now()-lastUpdate.getTime()>30000)) loadLive();
 });
 </script>
 
